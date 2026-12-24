@@ -1,0 +1,27 @@
+// The tests: npx playwright test, in this folder (the README says how to set them up)
+import { defineConfig } from '@playwright/test';
+
+const SLUG = 'photo-cleaner';
+const SITE = '.site';  // a copy of raiwet.github.io: the shared files and the test kit
+export default defineConfig({
+	testDir: '.',
+	testIgnore: /\/\.(site|spending)\//,  // other repos' copies
+	timeout: 60000,
+	workers: 1,
+	retries: process.env.CI ? 1 : 0,
+	reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+	use: {
+		baseURL: `http://localhost:8174/${SLUG}/`,
+		viewport: { width: 1280, height: 900 },
+		acceptDownloads: true,
+		launchOptions: process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
+	},
+	projects: [
+		{ name: 'chrome' },
+		// On GitHub, the phone checks also run in WebKit, the engine behind Safari and every iPhone browser
+		...(process.env.CI ? [{ name: 'iphone', grep: /on a phone/, use: { browserName: 'webkit', hasTouch: true, launchOptions: {} } }] : []),
+	],
+	webServer: [
+		{ command: `node ${SITE}/tests/kit/serve.mjs`, url: `http://localhost:8174/${SLUG}/`, reuseExistingServer: !process.env.CI, env: { SITE: `${SITE}/docs`, TOOL: '../docs', SLUG, PORT: '8174' } },
+	],
+});

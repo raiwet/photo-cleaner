@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<!--
+	Photo Cleaner: raiwet.ca/photo-cleaner/
+	Shrinks photos, turns HEIC into JPG, and takes out hidden details like location.
+
+	Everything happens on your device. Photos are never sent or saved, and the
+	Content-Security-Policy below stops the page from making data requests.
+
+	details.js finds and removes the hidden details. pictures.js opens and draws photos.
+	heic-worker.js opens HEIC where the browser can't. The page is in app.js.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Photo Cleaner</title>
+		<meta name="description" content="Shrink photos, turn HEIC into JPG, and take out hidden details like location.">
+		<!-- How the link looks when shared (Teams, Outlook, Messages, LinkedIn…) -->
+		<meta property="og:type" content="website">
+		<meta property="og:site_name" content="Michael Raiwet">
+		<meta property="og:locale" content="en_CA">
+		<meta property="og:url" content="https://raiwet.ca/photo-cleaner/">
+		<meta property="og:title" content="Photo Cleaner">
+		<meta property="og:description" content="Shrink photos, turn HEIC into JPG, and take out hidden details like location.">
+		<meta property="og:image" content="https://raiwet.ca/photo-cleaner/assets/png/share.png">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta property="og:image:alt" content="Photo Cleaner icon">
+		<meta name="twitter:card" content="summary_large_image">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="assets/png/icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="assets/svg/icon.svg">
+		<link rel="apple-touch-icon" href="assets/png/icon.png">
+		<link rel="manifest" href="manifest.webmanifest">  <!-- installable as an app -->
+		<meta name="theme-color" content="#0b7285">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/scroll.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/tool.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/popup.css">
+		<script defer src="/projects/assets/js/2026-12-23/popup.js"></script>  <!-- the Guide pop-up -->
+		<link rel="stylesheet" href="assets/css/style.css">
+		<script src="/projects/assets/js/2026-12-23/store.js"></script>  <!-- a second copy of what's saved on this device -->
+		<script src="/projects/assets/js/2026-12-23/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="size quality"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/projects/assets/js/2026-12-23/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
+		<script src="/projects/assets/js/2026-12-23/install.js" defer></script>  <!-- works offline, and can be installed -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="assets/svg/icon.svg" alt="">
+			<h1>Photo Cleaner</h1>
+
+			<div class="with-photos">
+				<div>
+					<div class="row">
+						<button type="button" class="main" id="choose">Choose photos</button>
+						<input type="file" id="files" accept="image/*,.heic,.heif" multiple hidden>
+					</div>
+
+					<div id="options" hidden>
+						<div>
+							<span class="label" id="size-label">Longest side</span>
+							<div class="choices" role="radiogroup" aria-labelledby="size-label">
+								<label><input type="radio" name="size" value="original" checked><span>As it is</span></label>
+								<label><input type="radio" name="size" value="2560"><span>2560</span></label>
+								<label><input type="radio" name="size" value="1600"><span>1600</span></label>
+								<label><input type="radio" name="size" value="1024"><span>1024</span></label>
+								<label><input type="radio" name="size" value="own"><span>Other</span></label>
+							</div>
+						</div>
+						<div class="own-size" id="own-row" hidden><input type="text" id="own-size" inputmode="numeric" autocomplete="off" value="2000"><label for="own-size">pixels</label></div>
+						<div>
+							<span class="label" id="quality-label">Quality</span>
+							<div class="choices" role="radiogroup" aria-labelledby="quality-label">
+								<label><input type="radio" name="quality" value="best"><span>Best</span></label>
+								<label><input type="radio" name="quality" value="good" checked><span>Good</span></label>
+								<label><input type="radio" name="quality" value="small"><span>Smallest file</span></label>
+							</div>
+						</div>
+						<div class="checks">
+							<label class="check"><input type="checkbox" id="plain-names">Rename them photo-1, photo-2…</label>
+							<label class="check" id="png-row" hidden><input type="checkbox" id="png-to-jpg">Turn PNGs into JPGs too</label>
+						</div>
+						<div class="row">
+							<button type="button" class="main" id="clean">Clean</button>
+							<button type="button" class="main" id="share" hidden>Save or share</button>
+							<button type="button" id="download" hidden>Download</button>
+							<button type="button" id="clear">Clear</button>
+						</div>
+					</div>
+					<p class="status" id="status" role="status"></p>
+				</div>
+				<ul id="photos" aria-label="Your photos"></ul>
+			</div>
+			<div class="drop-zone" id="drop-zone" hidden><div>Drop your photos here</div></div>
+
+			<div class="foot">
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+			<dialog id="guide" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+						<h3>What it does</h3>
+						<ol>
+							<li><b>Choose photos</b>, or drop them on the page. It shows what's hidden in each one before anything changes.</li>
+							<li>Pick a size and quality, then <b>Clean</b>.</li>
+							<li>Save them. Your originals aren't touched.</li>
+						</ol>
+						<p>JPG, HEIC, WebP and PNG photos all work. They come out as JPGs, except PNGs, which stay as they are unless you say otherwise.</p>
+					</section>
+					<section class="part">
+						<h3>Hidden details</h3>
+						<dl>
+							<dt>Location</dt><dd>Where the camera was, often to within a few metres. That can be your home.</dd>
+							<dt>Date and camera</dt><dd>When it was taken, and what with. Some cameras add their serial number.</dd>
+							<dt>Names and other notes</dt><dd>The owner, captions, editing notes, a small preview of the original, or the short video in a motion photo.</dd>
+						</dl>
+						<p>It checks each photo again after cleaning. It can't hide what's in the picture itself, like a street sign or a face.</p>
+						<p>A file's name can give away its date too, like <code>20261223_1410.jpg</code>. Tick <b>Rename them</b> to fix that.</p>
+					</section>
+					<section class="part">
+						<h3>Size and quality</h3>
+						<p><b>Longest side</b> is in pixels. 2560 fills a big screen, 1600 is plenty for email, and 1024 suits a quick message. A photo is never made bigger.</p>
+						<p><b>Good</b> looks the same to most eyes and is much smaller. <b>Best</b> with <b>As it is</b> leaves a JPG's picture exactly as it was and only takes out the details.</p>
+					</section>
+					<section class="part">
+						<h3>On a phone</h3>
+						<p><b>Save or share</b> opens your phone's share sheet, where you can save them to Photos or send them.</p>
+						<p>When you pick photos, an iPhone can leave out the location by itself (look for <b>Options</b> in the picker), so it might not show here even though the original has it.</p>
+					</section>
+					<section class="part">
+						<h3>HEIC photos</h3>
+						<p>iPhones take photos as HEIC, which many programs can't open. Safari reads them itself. Other browsers load a reader the first time you add one, about 0.5 MB, so be online for that. It uses <a href="assets/lib/libheif/LICENSE.txt">libheif</a> (LGPL).</p>
+					</section>
+					<section class="part">
+						<h3>Privacy</h3>
+						<p>Everything happens on your device. Your photos are never sent or saved anywhere.</p>
+					</section>
+				</div>
+			</dialog>
+		</main>
+		<script src="/projects/assets/js/2026-12-23/files.js"></script>  <!-- choosing, dropping and saving files -->
+		<script src="assets/js/details.js"></script>
+		<script src="assets/js/pictures.js"></script>
+		<script src="assets/js/app.js"></script>
+	</body>
+</html>
