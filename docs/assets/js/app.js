@@ -157,7 +157,8 @@
 	$('clear').addEventListener('click', () => { round++; photos = []; $('photos').replaceChildren(); show(); });
 	$('download').addEventListener('click', () => Files.saveAll(results(), 'photos.zip'));
 	$('share').addEventListener('click', () => Files.share(results()).catch(() => { $('status').textContent = 'Couldn’t share them from here. Download them instead.'; }));
-	$('options').addEventListener('change', e => { if (e.target !== $('plain-names')) startOver(); });
+	// The size box isn't here: it has its own below, and Safari sends its change late, after Clean has run
+	$('options').addEventListener('change', e => { if (e.target !== $('plain-names') && e.target !== $('own-size')) startOver(); });
 	$('own-size').addEventListener('input', () => { $('own-size').classList.remove('bad'); startOver(); });
 	show();
 })();
