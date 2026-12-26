@@ -4,6 +4,14 @@ Shrinks photos, turns HEIC into JPG, and takes out hidden details (location, cam
 
 Live at **[raiwet.ca/photo-cleaner](https://raiwet.ca/photo-cleaner/)**, served by GitHub Pages from `docs/`.
 
+## Before relying on it
+
+- **It can't hide what's in the picture itself:** a street sign, a face, a plate or a badge.
+- **A file's name can give away its date.** Tick **Rename them** to fix that.
+- **It looks for the kinds of hidden detail it knows about,** and checks each photo again after cleaning. A new or unusual kind could be missed. For something where a mistake could hurt someone, check the result with another tool too.
+- **Cleaning a copy doesn't change the original,** or any copy that's already been shared or backed up.
+- **An iPhone may leave out the location by itself** when you pick a photo, so it can look clean here when the original isn't.
+
 ## Files
 
 | File | What it is |
